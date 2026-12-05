@@ -1,0 +1,410 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coastline Cabs Goa | Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      color: #202a35;
+    }
+    header {
+      background: #102d35;
+      color: white;
+      padding: 20px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+    }
+    header h2 { margin: 0; font-size: 20px; }
+    button {
+      cursor: pointer;
+      border: 0;
+      border-radius: 6px;
+      padding: 11px 16px;
+      font-weight: bold;
+    }
+    .logout { background: #fff; color: #102d35; }
+    main {
+      max-width: 1200px;
+      margin: 35px auto;
+      padding: 0 18px;
+    }
+    .panel {
+      background: white;
+      border-radius: 12px;
+      padding: 25px;
+      box-shadow: 0 3px 15px #0000000c;
+      margin-bottom: 22px;
+    }
+    .login-panel {
+      max-width: 420px;
+      margin: 70px auto;
+    }
+    h1 { margin-top: 0; }
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0 16px;
+      border: 1px solid #ccd3d8;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+    .primary {
+      background: #d7a84b;
+      color: #172d35;
+      width: 100%;
+    }
+    .message { margin-top: 14px; color: #b42318; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+      margin-bottom: 22px;
+    }
+    .stat {
+      background: white;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 3px 15px #0000000c;
+    }
+    .stat span { color: #667580; font-size: 14px; }
+    .stat strong {
+      display: block;
+      font-size: 27px;
+      margin-top: 8px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 950px;
+    }
+    th, td {
+      text-align: left;
+      padding: 13px 11px;
+      border-bottom: 1px solid #e8ecef;
+      font-size: 14px;
+    }
+    th { background: #f5f7f8; }
+    select {
+      padding: 8px;
+      border: 1px solid #ccd3d8;
+      border-radius: 5px;
+      background: white;
+    }
+    .secondary {
+      background: #102d35;
+      color: white;
+    }
+    .hidden { display: none !important; }
+    .muted { color: #687780; }
+    @media (max-width: 700px) {
+      header { align-items: flex-start; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .panel { padding: 17px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h2>COASTLINE CABS GOA — ADMIN</h2>
+    <button id="logoutButton" class="logout hidden">Logout</button>
+  </header>
+
+  <main>
+    <section id="loginSection" class="panel login-panel">
+      <h1>Admin Login</h1>
+      <p class="muted">Sign in to manage customer enquiries.</p>
+
+      <form id="loginForm">
+        <label for="email">Admin Email</label>
+        <input id="email" type="email" required autocomplete="username">
+
+        <label for="password">Password</label>
+        <input id="password" type="password" required
+          autocomplete="current-password">
+
+        <button class="primary" type="submit">Login</button>
+      </form>
+
+      <p id="loginMessage" class="message" role="alert"></p>
+    </section>
+
+    <section id="dashboardSection" class="hidden">
+      <div class="panel">
+        <h1>Bookings Dashboard</h1>
+        <p class="muted">Manage Coastline Cabs Goa customer enquiries.</p>
+        <button id="refreshButton" class="secondary">Refresh Bookings</button>
+        <p id="dashboardMessage" class="message" role="status"></p>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <span>Total Bookings</span>
+          <strong id="totalCount">0</strong>
+        </div>
+        <div class="stat">
+          <span>New</span>
+          <strong id="newCount">0</strong>
+        </div>
+        <div class="stat">
+          <span>Confirmed</span>
+          <strong id="confirmedCount">0</strong>
+        </div>
+        <div class="stat">
+          <span>Closed</span>
+          <strong id="closedCount">0</strong>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Customer Enquiries</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date Received</th>
+                <th>Customer</th>
+                <th>Phone</th>
+                <th>Pickup</th>
+                <th>Destination</th>
+                <th>Travel Date</th>
+                <th>Passengers</th>
+                <th>Service</th>
+                <th>Preferred Car</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="bookingTable">
+              <tr><td colspan="10">No bookings loaded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://umhpfxjjszkleeazqdag.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY =
+      "sb_publishable_yqpzlskqWPJUtHMn8RCO5A_W4M5p3ae";
+
+    const db = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY
+    );
+
+    const loginSection = document.getElementById("loginSection");
+    const dashboardSection = document.getElementById("dashboardSection");
+    const loginMessage = document.getElementById("loginMessage");
+    const dashboardMessage = document.getElementById("dashboardMessage");
+    const bookingTable = document.getElementById("bookingTable");
+    const logoutButton = document.getElementById("logoutButton");
+
+    function showDashboard() {
+      loginSection.classList.add("hidden");
+      dashboardSection.classList.remove("hidden");
+      logoutButton.classList.remove("hidden");
+    }
+
+    function showLogin() {
+      dashboardSection.classList.add("hidden");
+      loginSection.classList.remove("hidden");
+      logoutButton.classList.add("hidden");
+    }
+
+    async function checkAdmin(user) {
+      const { data, error } = await db
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error || !data) {
+        await db.auth.signOut();
+        showLogin();
+        loginMessage.textContent =
+          "This account is not authorized to access the admin panel.";
+        return false;
+      }
+
+      showDashboard();
+      await loadBookings();
+      return true;
+    }
+
+    document.getElementById("loginForm").addEventListener("submit",
+      async function(event) {
+        event.preventDefault();
+        loginMessage.textContent = "Signing in...";
+
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        const { data, error } = await db.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error) {
+          loginMessage.textContent = "Login failed. Check your email and password.";
+          return;
+        }
+
+        const authorized = await checkAdmin(data.user);
+
+        if (authorized) {
+          loginMessage.textContent = "";
+        }
+      }
+    );
+
+    async function loadBookings() {
+      dashboardMessage.textContent = "Loading bookings...";
+      bookingTable.replaceChildren();
+
+      const { data, error } = await db
+        .from("enquiries")
+        .select("id,name,phone,pickup,destination,travel_date,passengers,service,preferred_car,status,created_at")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        dashboardMessage.textContent =
+          "Could not load bookings: " + error.message;
+        return;
+      }
+
+      const bookings = data || [];
+
+      document.getElementById("totalCount").textContent = bookings.length;
+      document.getElementById("newCount").textContent =
+        bookings.filter(b => b.status === "new").length;
+      document.getElementById("confirmedCount").textContent =
+        bookings.filter(b => b.status === "confirmed").length;
+      document.getElementById("closedCount").textContent =
+        bookings.filter(b => b.status === "closed").length;
+
+      if (bookings.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 10;
+        cell.textContent = "No customer enquiries found.";
+        row.appendChild(cell);
+        bookingTable.appendChild(row);
+      }
+
+      bookings.forEach(booking => {
+        const row = document.createElement("tr");
+
+        const values = [
+          booking.created_at
+            ? new Date(booking.created_at).toLocaleString()
+            : "",
+          booking.name,
+          booking.phone,
+          booking.pickup,
+          booking.destination,
+          booking.travel_date,
+          booking.passengers,
+          booking.service,
+          booking.preferred_car
+        ];
+
+        values.forEach(value => {
+          const cell = document.createElement("td");
+          cell.textContent = value == null ? "" : String(value);
+          row.appendChild(cell);
+        });
+
+        const statusCell = document.createElement("td");
+        const statusSelect = document.createElement("select");
+
+        ["new", "contacted", "confirmed", "closed"].forEach(status => {
+          const option = document.createElement("option");
+          option.value = status;
+          option.textContent =
+            status.charAt(0).toUpperCase() + status.slice(1);
+          statusSelect.appendChild(option);
+        });
+
+        statusSelect.value = booking.status || "new";
+        statusSelect.addEventListener("change", () => {
+          updateStatus(booking.id, statusSelect.value, statusSelect);
+        });
+
+        statusCell.appendChild(statusSelect);
+        row.appendChild(statusCell);
+        bookingTable.appendChild(row);
+      });
+
+      dashboardMessage.textContent =
+        "Bookings loaded successfully.";
+    }
+
+    async function updateStatus(id, status, select) {
+      select.disabled = true;
+      dashboardMessage.textContent = "Updating booking status...";
+
+      const { error } = await db
+        .from("enquiries")
+        .update({ status: status })
+        .eq("id", id);
+
+      select.disabled = false;
+
+      if (error) {
+        dashboardMessage.textContent =
+          "Status update failed: " + error.message;
+        await loadBookings();
+        return;
+      }
+
+      dashboardMessage.textContent = "Booking status updated successfully.";
+      await loadBookings();
+    }
+
+    document.getElementById("refreshButton").addEventListener("click",
+      loadBookings
+    );
+
+    logoutButton.addEventListener("click", async function() {
+      const { error } = await db.auth.signOut();
+
+      if (error) {
+        dashboardMessage.textContent = "Logout failed: " + error.message;
+        return;
+      }
+
+      showLogin();
+      loginMessage.textContent = "You have logged out.";
+    });
+
+    async function startAdminPanel() {
+      const { data, error } = await db.auth.getSession();
+
+      if (error) {
+        loginMessage.textContent = "Could not check your login session.";
+        return;
+      }
+
+      if (data.session) {
+        await checkAdmin(data.session.user);
+      }
+    }
+
+    startAdminPanel();
+  </script>
+
+</body>
+</html>
